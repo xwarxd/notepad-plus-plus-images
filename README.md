@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs-images/icon.png" alt="Notepad with a picture in it" width="110">
+</p>
+
 # Notepad++ with images
 
 A changed version of [Notepad++](https://github.com/notepad-plus-plus/notepad-plus-plus) that lets you paste pictures into your text files and see them while you type.
