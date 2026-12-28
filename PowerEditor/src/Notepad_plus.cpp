@@ -5117,7 +5117,7 @@ void Notepad_plus::undockUserDlg()
     (ScintillaEditView::getUserDefineDlg())->display();
 }
 
-void Notepad_plus::docOpenInNewInstance(FileTransferMode mode, int x, int y)
+void Notepad_plus::docOpenInNewInstance(FileTransferMode mode, const POINT* pos)
 {
 	BufferID bufferID = _pEditView->getCurrentBufferID();
 	Buffer * buf = MainFileManager.getBufferByID(bufferID);
@@ -5131,20 +5131,12 @@ void Notepad_plus::docOpenInNewInstance(FileTransferMode mode, int x, int y)
 	cmdLine += L"\"";
 	cmdLine += L" \"$(FULL_CURRENT_PATH)\" -multiInst -nosession";
 
-	if (x)
+	if (pos)
 	{
-		wchar_t pX[10]{};
-		_itow(x, pX, 10);
 		cmdLine += L" -x";
-		cmdLine += pX;
-	}
-
-	if (y)
-	{
-		wchar_t pY[10]{};
-		_itow(y, pY, 10);
+		cmdLine += to_wstring(pos->x);
 		cmdLine += L" -y";
-		cmdLine += pY;
+		cmdLine += to_wstring(pos->y);
 	}
 
 	LangType lt = buf->getLangType();
@@ -5953,7 +5945,7 @@ bool Notepad_plus::addCurrentMacro()
 	NppParameters& nppParams = NppParameters::getInstance();
 	vector<MacroShortcut> & theMacros = nppParams.getMacroList();
 
-	int nbMacro = static_cast<int32_t>(theMacros.size());
+	const int nbMacro = static_cast<int>(theMacros.size());
 	
 	DynamicMenu& macroMenu = nppParams.getMacroMenuItems();
 	int nbTopLevelItem = macroMenu.getTopLevelItemNumber();
@@ -5969,19 +5961,19 @@ bool Notepad_plus::addCurrentMacro()
 		{
 			::InsertMenu(hMacroMenu, posBase - 1, MF_BYPOSITION, static_cast<UINT>(-1), 0);	//no separator yet, add one
 
-            // Insert the separator and modify/delete command
+			// Insert the separator and modify/delete command
 			::InsertMenu(hMacroMenu, posBase + nbTopLevelItem + 1, MF_BYPOSITION, static_cast<UINT>(-1), 0);
 
 			NativeLangSpeaker *pNativeLangSpeaker = nppParams.getNativeLangSpeaker();
-			wstring nativeLangShortcutMapperMacro = pNativeLangSpeaker->getNativeLangMenuString(IDM_SETTING_SHORTCUT_MAPPER_MACRO);
-			if (nativeLangShortcutMapperMacro == L"")
+			std::wstring nativeLangShortcutMapperMacro = pNativeLangSpeaker->getNativeLangMenuString(IDM_SETTING_SHORTCUT_MAPPER_MACRO);
+			if (nativeLangShortcutMapperMacro.empty())
 				nativeLangShortcutMapperMacro = macroMenu.getLastCmdLabel();
 
 			::InsertMenu(hMacroMenu, posBase + nbTopLevelItem + 2, MF_BYCOMMAND, IDM_SETTING_SHORTCUT_MAPPER_MACRO, nativeLangShortcutMapperMacro.c_str());
-        }
+		}
 		theMacros.push_back(ms);
-		macroMenu.push_back(MenuItemUnit(cmdID, string2wstring(ms.getName(), CP_UTF8)));
-		::InsertMenu(hMacroMenu, static_cast<UINT>(posBase + nbTopLevelItem), MF_BYPOSITION, cmdID, string2wstring(ms.toMenuItemString(), CP_UTF8).c_str());
+		macroMenu.emplace_back(cmdID, ms.getName());
+		::InsertMenu(hMacroMenu, static_cast<UINT>(posBase + nbTopLevelItem), MF_BYPOSITION, cmdID, ms.toMenuItemString().c_str());
 		_accelerator.updateShortcuts();
 		nppParams.setShortcutDirty();
 		return true;
@@ -6663,32 +6655,40 @@ void Notepad_plus::getCurrentOpenedFiles(Session & session, bool includeUntitled
 	_invisibleEditView.execute(SCI_SETDOCPOINTER, 0, oldDoc);
 }
 
-//ONLY CALL IN CASE OF EMERGENCY: EXCEPTION
-//This function is destructive
-bool Notepad_plus::emergency(const wstring& emergencySavedDir)
+// ONLY CALL IN CASE OF EMERGENCY: EXCEPTION
+// This function is destructive
+bool Notepad_plus::emergency(const wchar_t* emergencySavedDir)
 {
-    ::CreateDirectory(emergencySavedDir.c_str(), NULL);
-	return dumpFiles(emergencySavedDir.c_str(), L"File");
+	::SetLastError(NO_ERROR);
+	if (::CreateDirectoryW(emergencySavedDir, NULL) || (::GetLastError() == ERROR_ALREADY_EXISTS))
+		return dumpFiles(emergencySavedDir, L"File");
+	else
+		return false;
 }
 
-bool Notepad_plus::dumpFiles(const wchar_t * outdir, const wchar_t * fileprefix)
+bool Notepad_plus::dumpFiles(const wchar_t* outdir, const wchar_t* fileprefix)
 {
-	//start dumping unsaved files to recovery directory
+	// start dumping unsaved files to recovery directory
 	bool somethingsaved = false;
 	bool somedirty = false;
-	wchar_t savePath[MAX_PATH] = { '\0' };
+	wchar_t savePath[1024 + 1] {};
 
-	//rescue primary
+	// rescue primary
 	for (size_t i = 0; i < MainFileManager.getNbBuffers(); ++i)
 	{
-		Buffer * docbuf = MainFileManager.getBufferByIndex(i);
-		if (!docbuf->isDirty())	//skip saved documents
+		Buffer* docbuf = MainFileManager.getBufferByIndex(i);
+		if (!docbuf->isDirty()) // skip saved documents
 			continue;
 		else
 			somedirty = true;
 
-		const wchar_t * unitext = (docbuf->getUnicodeMode() != uni8Bit)?L"_utf8":L"";
-		wsprintf(savePath, L"%s\\%s%03d%s.dump", outdir, fileprefix, static_cast<int>(i), unitext);
+		ULARGE_INTEGER minBytesRequested;
+		minBytesRequested.QuadPart = docbuf->docLength();
+		if (!isEnoughFreeDiskSpace(outdir, minBytesRequested, false))
+			break; // cannot proceed, not enough free space on the outdir disk!
+
+		const wchar_t* unitext = (docbuf->getUnicodeMode() != uni8Bit) ? L"_utf8" : L"";
+		wsprintfW(savePath, L"%s\\%s%04d%s.dump", outdir, fileprefix, static_cast<int>(i), unitext);
 
 		SavingStatus res = MainFileManager.saveBuffer(docbuf->getID(), savePath);
 
@@ -6930,6 +6930,8 @@ void Notepad_plus::notifyBufferChanged(Buffer * buffer, int mask)
 					{
 						// buffer in Notepad++ is not synchronized anymore with the file on disk
 						buffer->setUnsync(true);
+						// we need the backup system (if periodic snapshots is ON, we are now in a similar situation as with the unsaved newxxx tabs)
+						buffer->setModifiedStatus(true); // ensures a possible snapshot creation later
 					}
 				}
 				break;
@@ -7368,21 +7370,24 @@ int Notepad_plus::getLangFromMenuName(const wchar_t * langName)
 	int	id	= 0;
 	wchar_t menuLangName[menuItemStrLenMax];
 
-	for ( int i = IDM_LANG_C; i <= IDM_LANG_USER; ++i )
-		if ( ::GetMenuString( _mainMenuHandle, i, menuLangName, menuItemStrLenMax, MF_BYCOMMAND ) )
-			if ( !lstrcmp( langName, menuLangName ) )
+	// Issue #18755: UserDefinedLanguage name-match should take priority over a built-in language (like UDL-extension gets priority over builtin-extension)
+	//	(that way, a user can have a UDL named,for example, `PowerShell`, and when a file is loaded from the session, it will pick the UDL, not the built-in)
+	//	Thus, the UDL loop should be before builtin language loop.
+	for (int i = IDM_LANG_USER + 1; i <= IDM_LANG_USER_LIMIT; ++i)
+		if (::GetMenuString(_mainMenuHandle, i, menuLangName, menuItemStrLenMax, MF_BYCOMMAND))
+			if (!lstrcmp(langName, menuLangName))
 			{
-				id	= i;
+				id = i;
 				break;
 			}
 
 	if ( id == 0 )
 	{
-		for ( int i = IDM_LANG_USER + 1; i <= IDM_LANG_USER_LIMIT; ++i )
-			if ( ::GetMenuString( _mainMenuHandle, i, menuLangName, menuItemStrLenMax, MF_BYCOMMAND ) )
-				if ( !lstrcmp( langName, menuLangName ) )
+		for (int i = IDM_LANG_C; i <= IDM_LANG_USER; ++i)
+			if (::GetMenuString(_mainMenuHandle, i, menuLangName, menuItemStrLenMax, MF_BYCOMMAND))
+				if (!lstrcmp(langName, menuLangName))
 				{
-					id	= i;
+					id = i;
 					break;
 				}
 	}
@@ -9276,7 +9281,7 @@ void Notepad_plus::updateCommandShortcuts()
 				shortcutName = menuName;
 		}
 
-		csc.setName(wstring2string(menuName, CP_UTF8).c_str(), wstring2string(shortcutName, CP_UTF8).c_str());
+		csc.setName(menuName.c_str(), shortcutName.c_str());
 
 		csc.setCategoryFromMenu(_mainMenuHandle);
 	}

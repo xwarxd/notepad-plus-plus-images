@@ -1197,7 +1197,8 @@ NppParameters::~NppParameters()
 
 bool NppParameters::reloadStylers(const wchar_t* stylePath)
 {
-	delete _pXmlUserStylerDoc._doc;
+	auto oldPath = _pXmlUserStylerDoc._path;
+	auto oldDoc = _pXmlUserStylerDoc._doc;
 
 	_pXmlUserStylerDoc._path = stylePath ? stylePath : _stylerPath.c_str();
 	_pXmlUserStylerDoc._doc = new NppXml::NewDocument();
@@ -1220,7 +1221,8 @@ bool NppParameters::reloadStylers(const wchar_t* stylePath)
 				_pXmlUserStylerDoc._path.c_str());
 		}
 		delete _pXmlUserStylerDoc._doc;
-		_pXmlUserStylerDoc._doc = nullptr;
+		_pXmlUserStylerDoc._doc = oldDoc;
+		_pXmlUserStylerDoc._path = oldPath;
 		return false;
 	}
 	_lexerStylerVect.clear();
@@ -1236,6 +1238,8 @@ bool NppParameters::reloadStylers(const wchar_t* stylePath)
 		if (root)
 			feedStylerArray(root);
 	}
+
+	delete oldDoc;
 	return true;
 }
 
@@ -1253,17 +1257,19 @@ bool NppParameters::reloadLang()
 			return false;
 	}
 
-	delete _pXmlNativeLangDoc;
+	auto oldDoc = _pXmlNativeLangDoc;
 
 	_pXmlNativeLangDoc = new NppXml::NewDocument();
 	const bool loadOkay = NppXml::loadFileNativeLang(_pXmlNativeLangDoc, nativeLangPath.c_str());
 	if (!loadOkay)
 	{
 		delete _pXmlNativeLangDoc;
-		_pXmlNativeLangDoc = nullptr;
+		_pXmlNativeLangDoc = oldDoc;
 		return false;
 	}
-	return loadOkay;
+
+	delete oldDoc;
+	return true;
 }
 
 std::wstring NppParameters::getSpecialFolderLocation(int folderKind)
@@ -2983,7 +2989,7 @@ void NppParameters::initMenuKeys()
 	int previousFuncID = 0;
 	for (const auto& wkd : winKeyDefs)
 	{
-		Shortcut sc((wkd.specialName ? wstring2string(wkd.specialName).c_str() : ""), wkd.isCtrl, wkd.isAlt, wkd.isShift, static_cast<unsigned char>(wkd.vKey));
+		Shortcut sc((wkd.specialName ? wkd.specialName : L""), wkd.isCtrl, wkd.isAlt, wkd.isShift, static_cast<unsigned char>(wkd.vKey));
 		_shortcuts.emplace_back(sc, wkd.functionId, previousFuncID == wkd.functionId);
 		previousFuncID = wkd.functionId;
 	}
@@ -3007,7 +3013,7 @@ void NppParameters::initScintillaKeys()
 		}
 		else
 		{
-			Shortcut s = Shortcut(wstring2string(skd.name).c_str(), skd.isCtrl, skd.isAlt, skd.isShift, static_cast<unsigned char>(skd.vKey));
+			Shortcut s = Shortcut(skd.name, skd.isCtrl, skd.isAlt, skd.isShift, static_cast<unsigned char>(skd.vKey));
 			_scintillaKeyCommands.emplace_back(s, skd.functionId, skd.redirFunctionId);
 			++prevIndex;
 		}
@@ -4083,14 +4089,14 @@ void NppParameters::feedMacros(const NppXml::Element& element)
 		childNode = NppXml::nextSiblingElement(childNode, "Macro"))
 	{
 		Shortcut sc;
-		std::string fdnm;
+		std::wstring fdnm;
 		if (getShortcuts(childNode, sc, &fdnm))
 		{
 			Macro macro;
 			getActions(childNode, macro);
 			const auto cmdID = ID_MACRO + static_cast<int>(_macros.size());
 			_macros.emplace_back(sc, macro, cmdID);
-			_macroMenuItems.emplace_back(cmdID, string2wstring(sc.getName()), string2wstring(fdnm));
+			_macroMenuItems.emplace_back(cmdID, sc.getName(), fdnm);
 		}
 	}
 }
@@ -4187,7 +4193,7 @@ void NppParameters::feedUserCmds(const NppXml::Element& element)
 		childNode = NppXml::nextSiblingElement(childNode, "Command"))
 	{
 		Shortcut sc;
-		std::string fdnm;
+		std::wstring fdnm;
 		if (getShortcuts(childNode, sc, &fdnm))
 		{
 			NppXml::Node aNode = NppXml::firstChild(childNode); // text node
@@ -4198,7 +4204,7 @@ void NppParameters::feedUserCmds(const NppXml::Element& element)
 				{
 					const auto cmdID = ID_USER_CMD + static_cast<int>(_userCommands.size());
 					_userCommands.emplace_back(sc, cmdStr, cmdID);
-					_runMenuItems.emplace_back(cmdID, string2wstring(sc.getName()), string2wstring(fdnm));
+					_runMenuItems.emplace_back(cmdID, sc.getName(), fdnm);
 				}
 			}
 		}
@@ -4214,8 +4220,8 @@ void NppParameters::feedPluginCustomizedCmds(const NppXml::Element& element)
 		childNode;
 		childNode = NppXml::nextSiblingElement(childNode, "PluginCommand"))
 	{
-		const char *moduleName = NppXml::attribute(childNode, "moduleName");
-		if (!moduleName)
+		const std::wstring moduleName = NppXml::attributeW(childNode, "moduleName");
+		if (moduleName.empty())
 			continue;
 
 		const int internalID = NppXml::intAttribute(childNode, "internalID", -1);
@@ -4227,7 +4233,7 @@ void NppParameters::feedPluginCustomizedCmds(const NppXml::Element& element)
 		for (size_t i = 0; i < len; ++i)
 		{
 			PluginCmdShortcut& pscOrig = _pluginCommands[i];
-			if (!::_strnicmp(pscOrig.getModuleName(), moduleName, std::strlen(moduleName)) && pscOrig.getInternalID() == internalID)
+			if ((::_wcsnicmp(pscOrig.getModuleName(), moduleName.c_str(), moduleName.length()) == 0) && pscOrig.getInternalID() == internalID)
 			{
 				//Found matching command
 				getShortcuts(childNode, _pluginCommands[i]);
@@ -4303,7 +4309,7 @@ bool NppParameters::getInternalCommandShortcuts(const NppXml::Element& element, 
 {
 	assert(element && "Element in NppParameters::getInternalCommandShortcuts is null node.");
 
-	const char* name = NppXml::attribute(element, "name", "");
+	const std::wstring name = NppXml::attributeW(element, "name", "");
 
 	const bool isCtrl = getBoolAttribute(element, "Ctrl");
 	const bool isAlt = getBoolAttribute(element, "Alt");
@@ -4325,15 +4331,15 @@ bool NppParameters::getInternalCommandShortcuts(const NppXml::Element& element, 
 		*folderName = NppXml::attribute(element, "FolderName", "");
 	}
 
-	cs = Shortcut(name, isCtrl, isAlt, isShift, static_cast<unsigned char>(key));
+	cs.assign(Shortcut(name.c_str(), isCtrl, isAlt, isShift, static_cast<unsigned char>(key)));
 	return true;
 }
 
-bool NppParameters::getShortcuts(const NppXml::Element& element, Shortcut& sc, std::string* folderName)
+bool NppParameters::getShortcuts(const NppXml::Element& element, Shortcut& sc, std::wstring* folderName)
 {
 	assert(element && "Element in NppParameters::getShortcuts is null node.");
 
-	const char* name = NppXml::attribute(element, "name", "");
+	const std::wstring name = NppXml::attributeW(element, "name", "");
 
 	const bool isCtrl = getBoolAttribute(element, "Ctrl");
 	const bool isAlt = getBoolAttribute(element, "Alt");
@@ -4346,10 +4352,10 @@ bool NppParameters::getShortcuts(const NppXml::Element& element, Shortcut& sc, s
 
 	if (folderName)
 	{
-		*folderName = NppXml::attribute(element, "FolderName", "");
+		*folderName = NppXml::attributeW(element, "FolderName", "");
 	}
 
-	sc = Shortcut(name, isCtrl, isAlt, isShift, static_cast<unsigned char>(key));
+	sc = Shortcut(name.c_str(), isCtrl, isAlt, isShift, static_cast<unsigned char>(key));
 	return true;
 }
 
@@ -5132,13 +5138,15 @@ int NppParameters::addUserLangToEnd(const UserLangContainer* userLang, const wch
 
 void NppParameters::removeUserLang(size_t index)
 {
-	if (index >= _nbUserLang)
-		return;
+	if (index >= _nbUserLang) return;
+
 	_userLangArray[index].reset();
 
 	for (size_t i = index; i < (size_t{ _nbUserLang } - 1); ++i)
 		_userLangArray[i] = std::move(_userLangArray[i + 1]);
-	_userLangArray[_nbUserLang--].reset();
+
+	--_nbUserLang;
+	_userLangArray[_nbUserLang].reset();
 
 	removeIndexFromXmlUdls(index);
 }
@@ -5197,9 +5205,12 @@ void NppParameters::feedUserKeywordList(const NppXml::Element& element)
 			if (!udlVersion[0] && std::strcmp(keywordsName, "Delimiters") == 0) // support for old style (pre 2.0)
 			{
 				std::string temp;
-				kwl = NppXml::getValue(valueNode);
+				std::string padded = NppXml::getValue(valueNode);
+				if (padded.size() < 6)
+					padded.append(6 - padded.size(), '0');
+				kwl = padded.c_str();
 
-				temp += "00";  if (kwl[0] != '0') temp += kwl[0]; temp += " 01";
+				temp +=  "00"; if (kwl[0] != '0') temp += kwl[0]; temp += " 01";
 				temp += " 02"; if (kwl[3] != '0') temp += kwl[3];
 				temp += " 03"; if (kwl[1] != '0') temp += kwl[1]; temp += " 04";
 				temp += " 05"; if (kwl[4] != '0') temp += kwl[4];

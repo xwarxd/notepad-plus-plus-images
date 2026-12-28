@@ -21,6 +21,7 @@
 
 #include <shlwapi.h>
 
+#include <cstdio>
 #include <cstdlib>
 #include <cwchar>
 #include <memory>
@@ -341,8 +342,7 @@ intptr_t CALLBACK WordStyleDlg::run_dlgProc(UINT Message, WPARAM wParam, LPARAM 
 							NppParameters& nppParamInst = NppParameters::getInstance();
 							if (_restoreInvalid)
 							{
-								wstring str(nppParamInst.getNppGUI()._themeName);
-								nppParamInst.reloadStylers(str.c_str());
+								nppParamInst.reloadStylers(nppParamInst.getNppGUI()._themeName.c_str());
 								loadLangListFromNppParam();
 							}
 
@@ -359,6 +359,12 @@ intptr_t CALLBACK WordStyleDlg::run_dlgProc(UINT Message, WPARAM wParam, LPARAM 
 								globalStyles = _globalStyles = _gstyles2restored;
 								lsArray = _lsArray = _styles2restored;
 							}
+
+							// restore _themeName, changed by:
+							// WM_COMMAND + CBN_SELCHANGE + IDC_SWITCH2THEME_COMBO
+							//     -> applyCurrentSelectedThemeAndUpdateUI()
+							//         -> switchToTheme()
+							_themeName = nppParamInst.getNppGUI()._themeName;
 
 							restoreGlobalOverrideValues();
 							nppParamInst.initTabCustomColors();
@@ -911,16 +917,15 @@ void WordStyleDlg::updateFontStyleStatus(fontStyleType whitchStyle)
 	}
 }
 
-void WordStyleDlg::switchToTheme()
+bool WordStyleDlg::switchToTheme()
 {
 	auto iSel = ::SendMessage(_hSwitch2ThemeCombo, CB_GETCURSEL, 0, 0);
 
-	wstring prevThemeName(_themeName);
-	_themeName.clear();
+	const std::wstring prevThemeName = _themeName;
 
 	NppParameters& nppParamInst = NppParameters::getInstance();
 	ThemeSwitcher & themeSwitcher = nppParamInst.getThemeSwitcher();
-	pair<wstring, wstring> & themeInfo = themeSwitcher.getElementFromIndex(iSel);
+	const std::pair<std::wstring, std::wstring>& themeInfo = themeSwitcher.getElementFromIndex(iSel);
 	_themeName = themeInfo.second;
 
 	if (_isThemeDirty)
@@ -940,16 +945,32 @@ void WordStyleDlg::switchToTheme()
 		if ( mb_response == IDYES )
 			(NppParameters::getInstance()).writeStyles(_lsArray, _globalStyles);
 	}
-	nppParamInst.reloadStylers(_themeName.c_str());
+
+	if (!nppParamInst.reloadStylers(_themeName.c_str()))
+	{
+		_themeName = prevThemeName;
+		for (size_t i = 0; i < themeSwitcher.size(); ++i)
+		{
+			if (themeSwitcher.getElementFromIndex(i).second == prevThemeName)
+			{
+				::SendMessage(_hSwitch2ThemeCombo, CB_SETCURSEL, i, 0);
+				break;
+			}
+		}
+		return false;
+	}
 
 	loadLangListFromNppParam();
 	_restoreInvalid = true;
 
+	return true;;
 }
 
 void WordStyleDlg::applyCurrentSelectedThemeAndUpdateUI()
 {
-	switchToTheme();
+	if (!switchToTheme())
+		return;
+
 	setVisualFromStyleList();
 	notifyDataModified();
 	_isThemeDirty = false;
@@ -1288,10 +1309,10 @@ void WordStyleDlg::setVisualFromStyleList()
 	//-- font size
 	static constexpr size_t intStrLen = 3;
 	LRESULT iFontSize = 0;
-	if (style._fontSize != STYLE_NOT_USED && style._fontSize < 100) // style._fontSize has only 2 digits
-	{
+	if (style._fontSize != STYLE_NOT_USED && style._fontSize >= 0 && style._fontSize < 100) // style._fontSize has only 2 digits
+	{ 
 		wchar_t intStr[intStrLen]{};
-		wsprintf(intStr, L"%d", style._fontSize);
+		swprintf_s(intStr, _countof(intStr), L"%d", style._fontSize);
 		iFontSize = ::SendMessage(_hFontSizeCombo, CB_FINDSTRING, 1, reinterpret_cast<LPARAM>(intStr));
 	}
 	::SendMessage(_hFontSizeCombo, CB_SETCURSEL, iFontSize, 0);
