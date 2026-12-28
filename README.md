@@ -6,6 +6,8 @@
 
 A changed version of [Notepad++](https://github.com/notepad-plus-plus/notepad-plus-plus) that lets you paste pictures into your text files and see them while you type.
 
+It is handy for notes, guides and to-do lists where a screenshot says more than words. Copy a picture, press Ctrl+V, and it appears between your lines. Everything else works like the Notepad++ you know, and your files stay normal text files.
+
 ![A picture shown inside a text file](docs-images/inline-image.png)
 
 ## What this version adds
@@ -25,6 +27,10 @@ Get the files from the [latest release](https://github.com/xwarxd/notepad-plus-p
 - **Portable ZIP:** unzip it anywhere and open `notepad++.exe`. Nothing is installed.
 
 Windows may warn you that the publisher is unknown, because these files are not signed.
+
+## Ideas and requests
+
+Would you like a new feature, or did something not work? Feel free to [tell me here](https://github.com/xwarxd/notepad-plus-plus-images/issues/new). You do not need to be technical, just describe what you would like. All ideas are welcome, big or small, and I reply quickly.
 
 ## Credits
 
