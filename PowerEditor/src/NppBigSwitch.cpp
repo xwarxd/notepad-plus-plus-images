@@ -2137,6 +2137,14 @@ LRESULT Notepad_plus::process(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPa
 			return TRUE;
 		}
 
+		case NPPM_INTERNAL_INLINEIMAGESCHANGED:
+		{
+			_mainEditView.inlineImages().refreshAll();
+			_subEditView.inlineImages().refreshAll();
+			checkClipboard();
+			return TRUE;
+		}
+
 		case NPPM_INTERNAL_SETNPC:
 		{
 			const auto& svp = nppParam.getSVP();

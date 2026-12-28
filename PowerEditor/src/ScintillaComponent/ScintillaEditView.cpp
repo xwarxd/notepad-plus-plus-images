@@ -507,6 +507,9 @@ void ScintillaEditView::init(HINSTANCE hInst, HWND hPere)
 
 	::SetWindowSubclass(_hSelf, ScintillaEditView::ScintillaProc, static_cast<UINT_PTR>(SubclassID::first), reinterpret_cast<DWORD_PTR>(this));
 
+	if (_isMainEditZone)
+		_inlineImages.attach(this);
+
 	if (_defaultCharList.empty())
 	{
 		auto defaultCharListLen = execute(SCI_GETWORDCHARS);
@@ -539,12 +542,57 @@ LRESULT CALLBACK ScintillaEditView::ScintillaProc(
 {
 	auto* pScint = reinterpret_cast<ScintillaEditView*>(dwRefData);
 
+	if (uMsg == InlineImages::updateMessage())
+	{
+		pScint->_inlineImages.onDeferredUpdate();
+		return 0;
+	}
+
 	switch (uMsg)
 	{
 		case WM_NCDESTROY:
 		{
 			::RemoveWindowSubclass(hWnd, ScintillaEditView::ScintillaProc, uIdSubclass);
 			break;
+		}
+
+		case WM_PAINT:
+		{
+			if (pScint->_inlineImages.isAttached())
+			{
+				// the windows showing the inline images are placed before Scintilla paints (around them),
+				// and checked again after, as painting may change the layout (wrapping)
+				pScint->_inlineImages.updateOverlays();
+				const LRESULT result = ::DefSubclassProc(hWnd, uMsg, wParam, lParam);
+				pScint->_inlineImages.updateOverlays();
+				return result;
+			}
+			break;
+		}
+
+		case WM_LBUTTONDOWN:
+		{
+			if (pScint->_inlineImages.onMouseButtonDown(lParam, true)) // a click on an image selects its marker, a double-click shows it
+				return 0;
+			break;
+		}
+
+		case WM_SETCURSOR:
+		{
+			if (LOWORD(lParam) == HTCLIENT && pScint->_inlineImages.isCursorOnImage())
+			{
+				::SetCursor(::LoadCursor(nullptr, IDC_ARROW));
+				return TRUE;
+			}
+			break;
+		}
+
+		case WM_MOUSEMOVE:
+		{
+			const LRESULT result = ::DefSubclassProc(hWnd, uMsg, wParam, lParam);
+			if (!(wParam & (MK_LBUTTON | MK_RBUTTON | MK_MBUTTON)) && pScint->_inlineImages.isCursorOnImage())
+				::SetCursor(::LoadCursor(nullptr, IDC_ARROW));
+			return result;
 		}
 
 		case NPPM_INTERNAL_REFRESHDARKMODE:
@@ -841,6 +889,9 @@ LRESULT CALLBACK ScintillaEditView::ScintillaProc(
 
 		case WM_RBUTTONDOWN:
 		{
+			if (pScint->_inlineImages.onMouseButtonDown(lParam, false)) // select the image before the context menu shows up
+				return 0;
+
 			const bool rightClickKeepsSelection = NppParameters::getInstance().getSVP()._rightClickKeepsSelection;
 			if (rightClickKeepsSelection)
 			{
@@ -2387,6 +2438,9 @@ void ScintillaEditView::activateBuffer(BufferID buffer, bool force)
 
 	// the word wrap of the document has to be set before the position is restored
 	wrap(newBuf->isWordWrap());
+
+	// the room for the inline images changes the display lines, so it is reserved before the position is restored
+	_inlineImages.onBufferActivated();
 
 	restoreCurrentPosPreStep();
 	restoreHiddenLines();

@@ -2709,7 +2709,7 @@ void Notepad_plus::enableCommand(int cmdID, bool doEnable, int which) const
 void Notepad_plus::checkClipboard()
 {
 	bool hasSelection = _pEditView->hasSelection();
-	bool canPaste = (_pEditView->execute(SCI_CANPASTE) != 0);
+	bool canPaste = (_pEditView->execute(SCI_CANPASTE) != 0) || _pEditView->inlineImages().canPaste();
 
 	if (!NppParameters::getInstance().getSVP()._lineCopyCutWithoutSelection)
 	{

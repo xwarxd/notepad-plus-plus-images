@@ -354,6 +354,12 @@
 #define IDC_GB_STATIC_MULTIEDITING                     6521
 #define IDC_CHECK_MULTISELECTION                       6522
 #define IDC_CHECK_COLUMN2MULTIEDITING                  6523
+#define IDC_GB_STATIC_INLINEIMAGES                     6524
+#define IDC_CHECK_INLINEIMAGES                         6525
+#define IDC_INLINEIMAGE_MAXSIZE_STATIC                 6526
+#define IDC_EDIT_INLINEIMAGE_MAXSIZE                   6527
+#define IDC_INLINEIMAGE_PERCENT_STATIC                 6528
+#define IDC_CHECK_INLINEIMAGE_HIDEMARKER               6529
 
 #define IDD_PREFERENCE_SUB_HIGHLIGHTING                6550
 

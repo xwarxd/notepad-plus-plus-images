@@ -115,6 +115,7 @@ SET(src_files
 			./ScintillaComponent/GoToLineDlg.cpp
 			./WinControls/DockingWnd/Gripper.cpp
 			./WinControls/ImageListSet/ImageListSet.cpp
+			./ScintillaComponent/InlineImages.cpp
 			./uchardet/JpCntx.cpp
 			./uchardet/LangBulgarianModel.cpp
 			./uchardet/LangCyrillicModel.cpp
@@ -270,6 +271,7 @@ SET(include_files
 			./WinControls/DockingWnd/Gripper.h
 			./MISC/PluginsManager/IDAllocator.h
 			./WinControls/ImageListSet/ImageListSet.h
+			./ScintillaComponent/InlineImages.h
 			./uchardet/JpCntx.h
 			./lastRecentFileList.h
 			./lesDlgs.h
@@ -383,7 +385,7 @@ SET(rcFiles
 
 IF (WIN32)
 	SET(option WIN32)
-	SET(win32_LIBRARIES comctl32 shlwapi dbghelp version crypt32 wintrust sensapi wininet imm32 msimg32 uxtheme dwmapi)
+	SET(win32_LIBRARIES comctl32 shlwapi dbghelp version crypt32 wintrust sensapi wininet imm32 msimg32 uxtheme dwmapi windowscodecs)
 	set(CMAKE_CXX_STANDARD 20)
 if ( MSVC )
 	#do not use for mingw builds

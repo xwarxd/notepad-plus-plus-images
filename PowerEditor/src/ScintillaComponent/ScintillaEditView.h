@@ -31,6 +31,7 @@
 #include <Scintilla.h>
 
 #include "Buffer.h"
+#include "InlineImages.h"
 #include "Notepad_plus_msgs.h"
 #include "NppConstants.h"
 #include "NppDarkMode.h"
@@ -695,6 +696,7 @@ public:
 	bool expandWordSelection();
 	bool pasteToMultiSelection() const;
 	void setElementColour(int element, COLORREF color) const { execute(SCI_SETELEMENTCOLOUR, element, color | 0xFF000000); }
+	InlineImages& inlineImages() { return _inlineImages; }
 
 protected:
 	static bool _SciInit;
@@ -725,6 +727,8 @@ protected:
 	intptr_t _beginSelectPosition = -1;
 	static std::string _defaultCharList;
 	bool _isMultiPasteActive = false;
+
+	InlineImages _inlineImages; // used only by the 2 main edit views
 
 //Lexers and Styling
 	void restyleBuffer();

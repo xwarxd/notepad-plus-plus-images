@@ -966,6 +966,10 @@ struct ScintillaViewParams
 
 	bool _multiSelection = true;      // if _multiSelection is false
 	bool _columnSel2MultiEdit = true; // _columnSel2MultiEdit must be false
+
+	bool _inlineImages = true;            // paste, copy and display images (see InlineImages.h)
+	int _inlineImageMaxSizePercent = 45;  // max. displayed image size, in % of the width & height of the Notepad++ window (10-100)
+	bool _inlineImageHideMarker = true;   // the images cover their marker line (double-click an image to show it)
 };
 
 struct Lang final

@@ -2238,11 +2238,34 @@ intptr_t CALLBACK Editing2SubDlg::run_dlgProc(UINT message, WPARAM wParam, LPARA
 			_tipNpcColor = createToolTip(IDC_BUTTON_NPC_LAUNCHSTYLECONF, _hSelf, _hInst, tipNpcCol2show.data(), pNativeSpeaker->isRTL());
 			_tipNpcInclude = createToolTip(IDC_CHECK_NPC_INCLUDECCUNIEOL, _hSelf, _hInst, tipNpcInc2show.data(), pNativeSpeaker->isRTL());
 
+			setChecked(IDC_CHECK_INLINEIMAGES, svp._inlineImages);
+			setChecked(IDC_CHECK_INLINEIMAGE_HIDEMARKER, svp._inlineImageHideMarker);
+			::SetDlgItemInt(_hSelf, IDC_EDIT_INLINEIMAGE_MAXSIZE, svp._inlineImageMaxSizePercent, FALSE);
+			::EnableWindow(::GetDlgItem(_hSelf, IDC_CHECK_INLINEIMAGE_HIDEMARKER), svp._inlineImages);
+			::EnableWindow(::GetDlgItem(_hSelf, IDC_EDIT_INLINEIMAGE_MAXSIZE), svp._inlineImages);
+			HWND hInlineImageMaxSizeEdit = ::GetDlgItem(_hSelf, IDC_EDIT_INLINEIMAGE_MAXSIZE);
+			subclassEditToAcceptEnterKey(hInlineImageMaxSizeEdit, WM_COMMAND, MAKEWPARAM(IDC_EDIT_INLINEIMAGE_MAXSIZE, EN_KILLFOCUS), reinterpret_cast<LPARAM>(hInlineImageMaxSizeEdit));
+
+			wstring tipInlineImages2show = pNativeSpeaker->getLocalizedStrFromID("inlineImages-tip",
+				L"Paste an image (Ctrl+V) to save it as a PNG file next to the document and insert a <<npp-image:path>> marker that Notepad++ shows as the image.\n\n"\
+				L"Click an image to select it, then copy (Ctrl+C) to get it back in full size.");
+			wstring tipInlineImageMaxSize2show = pNativeSpeaker->getLocalizedStrFromID("inlineImageMaxSize-tip",
+				L"Larger images are shown scaled down to this percentage of the width and height of the Notepad++ window. Enter to apply. Value range: 10-100.");
+			wstring tipInlineImageHideMarker2show = pNativeSpeaker->getLocalizedStrFromID("inlineImageHideMarker-tip",
+				L"An image covers the line of its <<npp-image:path>> marker. Double-click the image to show the marker text again, until the caret leaves that line.\n\n"\
+				L"A line holding other text than markers is always shown.");
+			HWND tipInlineImages = createToolTip(IDC_CHECK_INLINEIMAGES, _hSelf, _hInst, tipInlineImages2show.data(), pNativeSpeaker->isRTL());
+			HWND tipInlineImageHideMarker = createToolTip(IDC_CHECK_INLINEIMAGE_HIDEMARKER, _hSelf, _hInst, tipInlineImageHideMarker2show.data(), pNativeSpeaker->isRTL());
+			HWND tipInlineImageMaxSize = createToolTip(IDC_EDIT_INLINEIMAGE_MAXSIZE, _hSelf, _hInst, tipInlineImageMaxSize2show.data(), pNativeSpeaker->isRTL());
+
 			_tips.push_back(_tipNote);
 			_tips.push_back(_tipAbb);
 			_tips.push_back(_tipCodepoint);
 			_tips.push_back(_tipNpcColor);
 			_tips.push_back(_tipNpcInclude);
+			_tips.push_back(tipInlineImages);
+			_tips.push_back(tipInlineImageHideMarker);
+			_tips.push_back(tipInlineImageMaxSize);
 
 			for (const auto& tip : _tips)
 			{
@@ -2278,8 +2301,43 @@ intptr_t CALLBACK Editing2SubDlg::run_dlgProc(UINT message, WPARAM wParam, LPARA
 		{
 			NppParameters& nppParam = NppParameters::getInstance();
 			ScintillaViewParams& svp = const_cast<ScintillaViewParams&>(nppParam.getSVP());
+
+			if (LOWORD(wParam) == IDC_EDIT_INLINEIMAGE_MAXSIZE)
+			{
+				if (HIWORD(wParam) == EN_KILLFOCUS)
+				{
+					BOOL isNumber = FALSE;
+					const UINT value = ::GetDlgItemInt(_hSelf, IDC_EDIT_INLINEIMAGE_MAXSIZE, &isNumber, FALSE);
+					const int percent = isNumber ? static_cast<int>(std::clamp(value, 10U, 100U)) : svp._inlineImageMaxSizePercent;
+					::SetDlgItemInt(_hSelf, IDC_EDIT_INLINEIMAGE_MAXSIZE, percent, FALSE);
+
+					if (percent != svp._inlineImageMaxSizePercent)
+					{
+						svp._inlineImageMaxSizePercent = percent;
+						::SendMessage(::GetParent(_hParent), NPPM_INTERNAL_INLINEIMAGESCHANGED, 0, 0);
+					}
+				}
+				return TRUE;
+			}
+
 			switch (wParam)
 			{
+				case IDC_CHECK_INLINEIMAGES:
+				{
+					svp._inlineImages = isCheckedOrNot(IDC_CHECK_INLINEIMAGES);
+					::EnableWindow(::GetDlgItem(_hSelf, IDC_CHECK_INLINEIMAGE_HIDEMARKER), svp._inlineImages);
+					::EnableWindow(::GetDlgItem(_hSelf, IDC_EDIT_INLINEIMAGE_MAXSIZE), svp._inlineImages);
+					::SendMessage(::GetParent(_hParent), NPPM_INTERNAL_INLINEIMAGESCHANGED, 0, 0);
+					return TRUE;
+				}
+
+				case IDC_CHECK_INLINEIMAGE_HIDEMARKER:
+				{
+					svp._inlineImageHideMarker = isCheckedOrNot(IDC_CHECK_INLINEIMAGE_HIDEMARKER);
+					::SendMessage(::GetParent(_hParent), NPPM_INTERNAL_INLINEIMAGESCHANGED, 0, 0);
+					return TRUE;
+				}
+
 				case IDC_CHECK_MULTISELECTION:
 				{
 					svp._multiSelection = isCheckedOrNot(IDC_CHECK_MULTISELECTION);

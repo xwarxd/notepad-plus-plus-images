@@ -497,6 +497,9 @@ void Notepad_plus::command(int id)
 			HWND focusedHwnd = ::GetFocus();
 			if (focusedHwnd == _pEditView->getHSelf())
 			{
+				if (_pEditView->inlineImages().copySelectedImage(true)) // a selected inline image is cut as an image
+					break;
+
 				if (_pEditView->hasSelection()) // Cut normally
 				{
 					_pEditView->execute(WM_CUT);
@@ -519,6 +522,9 @@ void Notepad_plus::command(int id)
 			HWND focusedHwnd = ::GetFocus();
 			if (focusedHwnd == _pEditView->getHSelf())
 			{
+				if (_pEditView->inlineImages().copySelectedImage(false)) // a selected inline image is copied in full size
+					break;
+
 				if (_pEditView->hasSelection())
 				{
 					_pEditView->execute(WM_COPY);
@@ -642,6 +648,10 @@ void Notepad_plus::command(int id)
 			HWND focusedHwnd = ::GetFocus();
 			if (focusedHwnd == _pEditView->getHSelf())
 			{
+				// an image (and no text) in the clipboard: save it and insert its marker
+				if (_pEditView->inlineImages().pasteFromClipboard())
+					return;
+
 				size_t nbSelections = _pEditView->execute(SCI_GETSELECTIONS);
 				Buffer* buf = getCurrentBuffer();
 				bool isRO = buf->isReadOnly();

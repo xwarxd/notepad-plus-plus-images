@@ -7159,7 +7159,7 @@ void NppParameters::feedGUIParameters(const NppXml::Element& element)
 // wrapSymbolShow="hide" Wrap="no" borderEdge="yes" isEdgeBgMode="no" edgeMultiColumnPos="" zoom="0" zoom2="0" whiteSpaceShow="hide"
 // eolShow="hide" eolMode="1" npcShow="hide" npcMode="1" npcCustomColor="no" npcIncludeCcUniEOL="no" npcNoInputC0="yes" ccShow="yes"
 // borderWidth="2" smoothFont="no" paddingLeft="0" paddingRight="0" distractionFreeDivPart="4" lineCopyCutWithoutSelection="yes"
-// multiSelection="yes" columnSel2MultiEdit="yes" disableSelectedTextDragDrop="no" />
+// multiSelection="yes" columnSel2MultiEdit="yes" disableSelectedTextDragDrop="no" inlineImages="yes" inlineImageMaxSize="45" inlineImageHideMarker="yes" />
 void NppParameters::feedScintillaParam(const NppXml::Element& element)
 {
 	// Line Number Margin
@@ -7358,6 +7358,10 @@ void NppParameters::feedScintillaParam(const NppXml::Element& element)
 	_svp._disableSelectedTextDragDrop = getBoolAttribute(element, "disableSelectedTextDragDrop", _svp._disableSelectedTextDragDrop);
 	_svp._multiSelection = getBoolAttribute(element, "multiSelection", _svp._multiSelection);
 	_svp._columnSel2MultiEdit = getBoolAttribute(element, "columnSel2MultiEdit", _svp._columnSel2MultiEdit);
+
+	_svp._inlineImages = getBoolAttribute(element, "inlineImages", _svp._inlineImages);
+	_svp._inlineImageMaxSizePercent = getRangeClampAttribute(element, "inlineImageMaxSize", 10, 100, _svp._inlineImageMaxSizePercent);
+	_svp._inlineImageHideMarker = getBoolAttribute(element, "inlineImageHideMarker", _svp._inlineImageHideMarker);
 }
 
 // <GUIConfig name="DockingManager" leftWidth="200" rightWidth="200" topHeight="200" bottomHeight="200">
@@ -7629,6 +7633,10 @@ bool NppParameters::writeScintillaParams()
 	setBoolAttribute(scintNode, "multiSelection", _svp._multiSelection);
 	const bool canEnableColumnSel2MultiEdit = _svp._multiSelection && _svp._columnSel2MultiEdit;
 	setBoolAttribute(scintNode, "columnSel2MultiEdit", canEnableColumnSel2MultiEdit);
+
+	setBoolAttribute(scintNode, "inlineImages", _svp._inlineImages);
+	NppXml::setAttribute(scintNode, "inlineImageMaxSize", _svp._inlineImageMaxSizePercent);
+	setBoolAttribute(scintNode, "inlineImageHideMarker", _svp._inlineImageHideMarker);
 
 	return true;
 }
@@ -8297,7 +8305,7 @@ void NppParameters::createXmlTreeFromGUIParams()
 	// wrapSymbolShow="hide" Wrap="no" borderEdge="yes" isEdgeBgMode="no" edgeMultiColumnPos="" zoom="0" zoom2="0" whiteSpaceShow="hide"
 	// eolShow="hide" eolMode="1" npcShow="hide" npcMode="1" npcCustomColor="no" npcIncludeCcUniEOL="no" npcNoInputC0="yes" ccShow="yes"
 	// borderWidth="2" smoothFont="no" paddingLeft="0" paddingRight="0" distractionFreeDivPart="4" lineCopyCutWithoutSelection="yes"
-	// multiSelection="yes" columnSel2MultiEdit="yes" disableSelectedTextDragDrop="no" />
+	// multiSelection="yes" columnSel2MultiEdit="yes" disableSelectedTextDragDrop="no" inlineImages="yes" inlineImageMaxSize="45" inlineImageHideMarker="yes" />
 	writeScintillaParams();
 
 	// <GUIConfig name="DockingManager" leftWidth="328" rightWidth="359" topHeight="200" bottomHeight="436">

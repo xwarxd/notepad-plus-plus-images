@@ -65,6 +65,9 @@ BOOL Notepad_plus::notify(SCNotification *notification)
 				// Hold the correct position for "Begin/End &Select" or "Begin/End Select in Column Mode" commands
 				notifyView->updateBeginEndSelectPosition(notification->modificationType & SC_MOD_INSERTTEXT, notification->position, notification->length);
 
+				// inline image markers may have been added, changed or removed
+				notifyView->inlineImages().onTextModified(notification->position, notification->length, notification->linesAdded, (notification->modificationType & SC_MOD_INSERTTEXT) != 0);
+
 				// While the text modification, we make sure the link beblow the modification will be reprocessed
 				_linkTriggered = true;
 				::InvalidateRect(notifyView->getHSelf(), NULL, TRUE);
@@ -445,6 +448,9 @@ BOOL Notepad_plus::notify(SCNotification *notification)
 
 			Buffer* currentBuf = notifyView->getCurrentBuffer();
 			
+			if (notification->updated & SC_UPDATE_SELECTION)
+				notifyView->inlineImages().onSelectionChanged(); // a selected inline image gets a frame
+
 			// replacement for obsolete custom SCN_SCROLLED
 			if (notification->updated & SC_UPDATE_V_SCROLL)
 			{

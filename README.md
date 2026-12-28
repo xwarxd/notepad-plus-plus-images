@@ -1,3 +1,35 @@
+# Notepad++ with images
+
+A changed version of [Notepad++](https://github.com/notepad-plus-plus/notepad-plus-plus) that lets you paste pictures into your text files and see them while you type.
+
+![A picture shown inside a text file](docs-images/inline-image.png)
+
+## What this version adds
+
+- **Paste a picture** with Ctrl+V. It appears right below your text.
+- **Copy it back** in full size. Click the picture, then press Ctrl+C.
+- **Large pictures are shown smaller**, so they never fill the window. You can change the limit in **Settings > Preferences > Editing 2**.
+- **Your file stays a normal text file.** The picture is saved as a PNG in a folder next to it, and one short line in the text points to it.
+
+If you open the file in another editor, you will see that short line instead of the picture. When you move the text file, move its picture folder too.
+
+## Install
+
+Get the files from the [latest release](https://github.com/xwarxd/notepad-plus-plus-images/releases/latest). They are for 64-bit Windows.
+
+- **Setup:** adds this version to the Notepad++ you already have. Your settings and plugins stay as they are. Run the setup again if you want the original back.
+- **Portable ZIP:** unzip it anywhere and open `notepad++.exe`. Nothing is installed.
+
+Windows may warn you that the publisher is unknown, because these files are not signed.
+
+## Credits
+
+Notepad++ is made by Don Ho and its contributors, and nearly all of this code is theirs. This is an unofficial version, so please report problems with it [here](https://github.com/xwarxd/notepad-plus-plus-images/issues) and not to the Notepad++ team.
+
+Licence: [GPL 3.0](LICENSE), the same as Notepad++. The original README follows.
+
+---
+
 What is Notepad++ ?
 ===================
 
